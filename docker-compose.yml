@@ -1,0 +1,101 @@
+# docker-compose.yml — AI Cloud Security Monitoring Platform
+#
+# Startup order:
+#   1. api       -> http://localhost:8000
+#   2. dashboard -> http://localhost:8501
+#   3. monitor   (starts last so dashboard is visible first)
+#
+# Quick start:
+#   docker-compose up -d --build
+#
+# Useful commands:
+#   docker-compose up -d --build   # rebuild and start
+#   docker-compose down            # stop everything
+#   docker-compose logs -f         # stream all logs
+#   docker-compose logs -f monitor # monitor logs only
+#   docker-compose ps              # check service health
+#
+# Access:
+#   Dashboard  -> http://localhost:8501
+#   API docs   -> http://localhost:8000/docs
+#   API health -> http://localhost:8000/health
+
+services:
+
+  # FastAPI — prediction endpoint, starts first
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: ai_security_api
+    ports:
+      - "8000:8000"
+    volumes:
+      - logs_volume:/app/logs
+    environment:
+      - PYTHONUNBUFFERED=1
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c",
+             "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 20s
+      timeout: 10s
+      retries: 5
+      start_period: 90s
+    networks:
+      - security_net
+
+  # Streamlit dashboard, starts after api is healthy
+  dashboard:
+    build:
+      context: .
+      dockerfile: Dockerfile.dashboard
+    container_name: ai_security_dashboard
+    ports:
+      - "8501:8501"
+    volumes:
+      - logs_volume:/app/logs:ro
+    environment:
+      - PYTHONUNBUFFERED=1
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c",
+             "import urllib.request; urllib.request.urlopen('http://localhost:8501/_stcore/health')"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
+    networks:
+      - security_net
+
+  # Monitor / simulation, starts last,If no CSV files found it runs synthetic simulation automatically
+  monitor:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: ai_security_monitor
+    volumes:
+      - logs_volume:/app/logs
+    environment:
+      - PYTHONUNBUFFERED=1
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+      dashboard:
+        condition: service_healthy
+    command: ["python", "main.py"]
+    networks:
+      - security_net
+
+
+volumes:
+  logs_volume:
+    driver: local
+
+networks:
+  security_net:
+    driver: bridge

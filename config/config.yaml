@@ -1,0 +1,15 @@
+system:
+  mode: deploy   # full or deploy
+
+model:
+  deploy_model: random_forest
+  contamination: 0.05
+  random_state: 42
+
+runtime:
+  max_test_samples: 2000000
+  force_retrain: false
+
+logging:
+  log_file: logs/security.log
+  alert_file: logs/alerts_log.csv
