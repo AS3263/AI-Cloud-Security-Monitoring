@@ -33,7 +33,7 @@ feature_columns = joblib.load("models_saved/feature_columns.pkl")
 print(f"  RF model loaded  |  {len(feature_columns)} features")
 
 
-# Global calibration — estimated from Table 5.2 (threshold = 0.02)
+# Global calibration - estimated from Table 5.2 (threshold = 0.02)
 
 T_GLOBAL    = 0.02
 PI_GLOBAL   = 0.275
